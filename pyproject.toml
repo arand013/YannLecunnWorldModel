@@ -7,7 +7,7 @@ name = "counterfactual-world-models"
 version = "0.1.0"
 description = "Educational reproduction of counterfactual residual reuse"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26"]
+dependencies = ["numpy>=1.26", "pydantic>=2.7,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "matplotlib>=3.8"]
