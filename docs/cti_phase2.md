@@ -8,7 +8,7 @@ Phase 2 begins with a fixture-backed, descriptive scanner over the Phase 1 recor
 
 Each source needs an explicit `CoverageWindow` with `available_from` and `complete_through`. These are owner/source assertions about the interval covered, not values inferred from the first and last observed trades. If the declared interval does not cover the requested trade window, trade counts and scores are `null`, not zero. A complete window with no trades has a count and score of zero.
 
-The scanner only considers token records observed by the decision time, and market events whose event and observation times are both at or before that time. The latest eligible snapshot is selected by event time with source event ID as a stable tie-break. Its values, quality warnings, missing fields, and source timestamp remain visible in candidate output.
+The scanner only considers token identities with a metadata observation available by the decision time, and market events whose event and observation times are both at or before that time. The latest source-specific metadata observation is selected by observation time and source event ID; name, symbol, its observation timestamp, missing fields, and quality warnings remain visible. The latest eligible market snapshot is selected by event time with source event ID as a stable tie-break.
 
 ## Features and ranking
 

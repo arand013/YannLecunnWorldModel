@@ -18,6 +18,7 @@ from cti.schemas import (
     MarketSnapshot,
     QualityIssue,
     TokenIdentity,
+    TokenMetadataObservation,
     TradeEvent,
 )
 
@@ -46,6 +47,8 @@ def _parse_utc(value: str) -> datetime:
 class SQLiteRepository:
     """Persist versioned CTI records in a local SQLite database."""
 
+    SCHEMA_VERSION = 2
+
     def __init__(self, database_path: str | Path, stale_after_seconds: float = 300.0):
         if stale_after_seconds <= 0:
             raise ValueError("stale_after_seconds must be positive")
@@ -73,62 +76,181 @@ class SQLiteRepository:
         try:
             with self._connect() as connection:
                 version = connection.execute("PRAGMA user_version").fetchone()[0]
-                if version > 1:
-                    raise PersistenceError(f"database schema version {version} is newer than supported version 1")
-                connection.executescript(
-                    """
-                    CREATE TABLE IF NOT EXISTS tokens (
-                        source_id TEXT NOT NULL,
-                        chain_id TEXT NOT NULL,
-                        address TEXT NOT NULL,
-                        payload_hash TEXT NOT NULL,
-                        payload TEXT NOT NULL,
-                        PRIMARY KEY (source_id, chain_id, address)
-                    );
-                    CREATE TABLE IF NOT EXISTS market_snapshots (
-                        source_id TEXT NOT NULL,
-                        source_event_id TEXT NOT NULL,
-                        chain_id TEXT NOT NULL,
-                        token_address TEXT NOT NULL,
-                        event_time TEXT NOT NULL,
-                        observed_at TEXT NOT NULL,
-                        payload_hash TEXT NOT NULL,
-                        payload TEXT NOT NULL,
-                        PRIMARY KEY (source_id, source_event_id),
-                        FOREIGN KEY (source_id, chain_id, token_address)
-                            REFERENCES tokens (source_id, chain_id, address)
-                    );
-                    CREATE INDEX IF NOT EXISTS market_snapshots_order
-                        ON market_snapshots (event_time, source_id, source_event_id);
-                    CREATE TABLE IF NOT EXISTS trade_events (
-                        source_id TEXT NOT NULL,
-                        source_event_id TEXT NOT NULL,
-                        chain_id TEXT NOT NULL,
-                        token_address TEXT NOT NULL,
-                        event_time TEXT NOT NULL,
-                        observed_at TEXT NOT NULL,
-                        payload_hash TEXT NOT NULL,
-                        payload TEXT NOT NULL,
-                        PRIMARY KEY (source_id, source_event_id),
-                        FOREIGN KEY (source_id, chain_id, token_address)
-                            REFERENCES tokens (source_id, chain_id, address)
-                    );
-                    CREATE INDEX IF NOT EXISTS trade_events_order
-                        ON trade_events (event_time, source_id, source_event_id);
-                    CREATE TABLE IF NOT EXISTS ingest_errors (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        source_id TEXT NOT NULL,
-                        observed_at TEXT NOT NULL,
-                        error_code TEXT NOT NULL,
-                        message TEXT NOT NULL,
-                        payload_hash TEXT NOT NULL
-                    );
-                    PRAGMA user_version = 1;
-                    """
-                )
+                if version > self.SCHEMA_VERSION:
+                    raise PersistenceError(
+                        f"database schema version {version} is newer than supported version {self.SCHEMA_VERSION}"
+                    )
+                migrating_v1 = version == 1
+                if migrating_v1:
+                    connection.execute("PRAGMA foreign_keys = OFF")
+                try:
+                    connection.execute("BEGIN IMMEDIATE")
+                    if migrating_v1:
+                        self._migrate_v1_to_v2(connection)
+                    else:
+                        self._create_schema_v2(connection)
+                    connection.execute(f"PRAGMA user_version = {self.SCHEMA_VERSION}")
+                    connection.commit()
+                except Exception:
+                    connection.rollback()
+                    raise
+                finally:
+                    if migrating_v1:
+                        connection.execute("PRAGMA foreign_keys = ON")
         except sqlite3.Error as exc:
             logger.exception("CTI database initialization failed", extra={"event": "database_init_failed"})
             raise PersistenceError("could not initialize CTI database") from exc
+
+    @staticmethod
+    def _create_token_table(connection: sqlite3.Connection, table_name: str = "tokens") -> None:
+        connection.execute(
+            f"""CREATE TABLE IF NOT EXISTS {table_name} (
+                source_id TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                address TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (source_id, chain_id, address)
+            )"""
+        )
+
+    @staticmethod
+    def _create_metadata_table(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS token_metadata_observations (
+                source_id TEXT NOT NULL,
+                source_event_id TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                token_address TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (source_id, source_event_id),
+                FOREIGN KEY (source_id, chain_id, token_address)
+                    REFERENCES tokens (source_id, chain_id, address)
+            )"""
+        )
+        connection.execute(
+            """CREATE INDEX IF NOT EXISTS token_metadata_observation_order
+               ON token_metadata_observations
+               (source_id, chain_id, token_address, observed_at, source_event_id)"""
+        )
+
+    def _create_schema_v2(self, connection: sqlite3.Connection) -> None:
+        self._create_token_table(connection)
+        self._create_metadata_table(connection)
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS market_snapshots (
+                source_id TEXT NOT NULL,
+                source_event_id TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                token_address TEXT NOT NULL,
+                event_time TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (source_id, source_event_id),
+                FOREIGN KEY (source_id, chain_id, token_address)
+                    REFERENCES tokens (source_id, chain_id, address)
+            )"""
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS market_snapshots_order "
+            "ON market_snapshots (event_time, source_id, source_event_id)"
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS trade_events (
+                source_id TEXT NOT NULL,
+                source_event_id TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                token_address TEXT NOT NULL,
+                event_time TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (source_id, source_event_id),
+                FOREIGN KEY (source_id, chain_id, token_address)
+                    REFERENCES tokens (source_id, chain_id, address)
+            )"""
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS trade_events_order "
+            "ON trade_events (event_time, source_id, source_event_id)"
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS ingest_errors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                error_code TEXT NOT NULL,
+                message TEXT NOT NULL,
+                payload_hash TEXT NOT NULL
+            )"""
+        )
+
+    def _migrate_v1_to_v2(self, connection: sqlite3.Connection) -> None:
+        legacy_tokens = connection.execute("SELECT payload FROM tokens ORDER BY source_id, chain_id, address").fetchall()
+        connection.execute(
+            """CREATE TABLE tokens_v2 (
+                source_id TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                address TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (source_id, chain_id, address)
+            )"""
+        )
+        for row in legacy_tokens:
+            legacy = json.loads(row["payload"])
+            identity = TokenIdentity.model_validate({
+                "schema_version": legacy.get("schema_version", "1.0"),
+                "source_id": legacy["source_id"],
+                "chain_id": legacy["chain_id"],
+                "address": legacy["address"],
+                "first_seen_at": legacy["first_seen_at"],
+            })
+            identity_payload = _serialize(identity)
+            identity_hash = _payload_hash(identity_payload)
+            connection.execute(
+                "INSERT INTO tokens_v2 VALUES (?, ?, ?, ?, ?)",
+                (identity.source_id, identity.chain_id, identity.address, identity_hash, identity_payload),
+            )
+        connection.execute("DROP TABLE tokens")
+        connection.execute("ALTER TABLE tokens_v2 RENAME TO tokens")
+        self._create_metadata_table(connection)
+
+        for row in legacy_tokens:
+            legacy = json.loads(row["payload"])
+            identity_key = f"{legacy['source_id']}\0{legacy['chain_id']}\0{legacy['address']}"
+            migration_event_id = f"migration-v1-{hashlib.sha256(identity_key.encode('utf-8')).hexdigest()}"
+            metadata = TokenMetadataObservation.model_validate({
+                "schema_version": legacy.get("schema_version", "1.0"),
+                "source_id": legacy["source_id"],
+                "source_event_id": migration_event_id,
+                "chain_id": legacy["chain_id"],
+                "token_address": legacy["address"],
+                "observed_at": legacy.get("observed_at", legacy["first_seen_at"]),
+                "name": legacy.get("name"),
+                "symbol": legacy.get("symbol"),
+                "data_quality": legacy.get("data_quality", {}),
+            })
+            metadata_payload = _serialize(metadata)
+            connection.execute(
+                """INSERT INTO token_metadata_observations
+                   (source_id, source_event_id, chain_id, token_address, observed_at, payload_hash, payload)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    metadata.source_id,
+                    metadata.source_event_id,
+                    metadata.chain_id,
+                    metadata.token_address,
+                    _format_timestamp(metadata.observed_at),
+                    _payload_hash(metadata_payload),
+                    metadata_payload,
+                ),
+            )
+
+        self._create_schema_v2(connection)
 
     def store_token(self, token: TokenIdentity) -> bool:
         payload = _serialize(token)
@@ -142,7 +264,7 @@ class SQLiteRepository:
                 if existing:
                     if existing["payload_hash"] == digest:
                         return False
-                    raise DuplicateRecordConflict("token identity was re-ingested with different content")
+                    raise DuplicateRecordConflict("stable token identity fields changed for an existing source token")
                 connection.execute(
                     "INSERT INTO tokens VALUES (?, ?, ?, ?, ?)",
                     (token.source_id, token.chain_id, token.address, digest, payload),
@@ -151,6 +273,50 @@ class SQLiteRepository:
         except sqlite3.Error as exc:
             logger.exception("CTI token persistence failed", extra={"event": "token_store_failed", "source_id": token.source_id})
             raise PersistenceError("could not persist token identity") from exc
+
+    def store_token_metadata(self, observation: TokenMetadataObservation) -> bool:
+        payload = _serialize(observation)
+        digest = _payload_hash(payload)
+        try:
+            with self._connect() as connection:
+                existing = connection.execute(
+                    """SELECT payload_hash FROM token_metadata_observations
+                       WHERE source_id = ? AND source_event_id = ?""",
+                    (observation.source_id, observation.source_event_id),
+                ).fetchone()
+                if existing:
+                    if existing["payload_hash"] == digest:
+                        return False
+                    raise DuplicateRecordConflict("token metadata event ID was re-ingested with different content")
+                token = connection.execute(
+                    "SELECT 1 FROM tokens WHERE source_id = ? AND chain_id = ? AND address = ?",
+                    (observation.source_id, observation.chain_id, observation.token_address),
+                ).fetchone()
+                if not token:
+                    raise MissingTokenIdentity("store token identity before storing its metadata")
+                connection.execute(
+                    """INSERT INTO token_metadata_observations
+                       (source_id, source_event_id, chain_id, token_address, observed_at, payload_hash, payload)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        observation.source_id,
+                        observation.source_event_id,
+                        observation.chain_id,
+                        observation.token_address,
+                        _format_timestamp(observation.observed_at),
+                        digest,
+                        payload,
+                    ),
+                )
+            return True
+        except (DuplicateRecordConflict, MissingTokenIdentity):
+            raise
+        except sqlite3.Error as exc:
+            logger.exception(
+                "CTI token metadata persistence failed",
+                extra={"event": "token_metadata_store_failed", "source_id": observation.source_id},
+            )
+            raise PersistenceError("could not persist token metadata observation") from exc
 
     def store_snapshot(self, snapshot: MarketSnapshot) -> bool:
         return self._store_event(snapshot, "market_snapshots", MarketSnapshot)
@@ -259,16 +425,61 @@ class SQLiteRepository:
         )
         return TokenIdentity.model_validate_json(row["payload"]) if row else None
 
-    def list_tokens(self) -> list[TokenIdentity]:
+    def list_tokens(self, as_of: datetime | None = None) -> list[TokenIdentity]:
+        if as_of is None:
+            query = "SELECT payload FROM tokens ORDER BY source_id, chain_id, address"
+            parameters: tuple[str, ...] = ()
+        else:
+            cutoff = _format_timestamp(as_of)
+            query = """SELECT token.payload FROM tokens AS token
+                       WHERE EXISTS (
+                           SELECT 1 FROM token_metadata_observations AS metadata
+                           WHERE metadata.source_id = token.source_id
+                             AND metadata.chain_id = token.chain_id
+                             AND metadata.token_address = token.address
+                             AND metadata.observed_at <= ?
+                       )
+                       ORDER BY token.source_id, token.chain_id, token.address"""
+            parameters = (cutoff,)
         try:
             with self._connect() as connection:
-                rows = connection.execute(
-                    "SELECT payload FROM tokens ORDER BY source_id, chain_id, address"
-                ).fetchall()
+                rows = connection.execute(query, parameters).fetchall()
         except sqlite3.Error as exc:
             logger.exception("CTI token listing failed", extra={"event": "token_list_failed"})
             raise PersistenceError("could not list CTI token identities") from exc
         return [TokenIdentity.model_validate_json(row["payload"]) for row in rows]
+
+    def get_token_metadata(
+        self,
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+        as_of: datetime | None = None,
+    ) -> TokenMetadataObservation | None:
+        query = """SELECT payload FROM token_metadata_observations
+                   WHERE source_id = ? AND chain_id = ? AND token_address = ?"""
+        parameters: tuple[str, ...] = (source_id, chain_id, token_address)
+        if as_of is not None:
+            query += " AND observed_at <= ?"
+            parameters += (_format_timestamp(as_of),)
+        query += " ORDER BY observed_at DESC, source_event_id DESC LIMIT 1"
+        row = self._get_payload(query, parameters)
+        return TokenMetadataObservation.model_validate_json(row["payload"]) if row else None
+
+    def list_token_metadata(self, as_of: datetime | None = None) -> list[TokenMetadataObservation]:
+        query = "SELECT payload FROM token_metadata_observations"
+        parameters: tuple[str, ...] = ()
+        if as_of is not None:
+            query += " WHERE observed_at <= ?"
+            parameters = (_format_timestamp(as_of),)
+        query += " ORDER BY source_id, chain_id, token_address, observed_at, source_event_id"
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(query, parameters).fetchall()
+        except sqlite3.Error as exc:
+            logger.exception("CTI token metadata listing failed", extra={"event": "token_metadata_list_failed"})
+            raise PersistenceError("could not list CTI token metadata observations") from exc
+        return [TokenMetadataObservation.model_validate_json(row["payload"]) for row in rows]
 
     def get_snapshot(self, source_id: str, source_event_id: str) -> MarketSnapshot | None:
         row = self._get_payload(

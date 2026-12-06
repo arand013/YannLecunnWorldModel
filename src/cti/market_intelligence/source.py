@@ -8,7 +8,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from cti.replay import ingest_fixture
-from cti.schemas import MarketSnapshot, TokenIdentity, TradeEvent
+from cti.schemas import MarketSnapshot, TokenIdentity, TokenMetadataObservation, TradeEvent
 from cti.storage.sqlite import SQLiteRepository
 
 
@@ -42,6 +42,7 @@ class ScanDataset:
     tokens: tuple[TokenIdentity, ...]
     events: tuple[MarketSnapshot | TradeEvent, ...]
     coverage_windows: tuple[CoverageWindow, ...]
+    token_metadata: tuple[TokenMetadataObservation, ...] = ()
 
 
 class MarketDataSource(Protocol):
@@ -67,9 +68,10 @@ class SQLiteMarketDataSource:
 
     def load(self, as_of: datetime) -> ScanDataset:
         cutoff = _normalize_utc(as_of)
-        tokens = tuple(token for token in self.repository.list_tokens() if token.observed_at <= cutoff)
+        tokens = tuple(self.repository.list_tokens(as_of=cutoff))
         events = tuple(self.repository.list_events(as_of=cutoff))
-        return ScanDataset(tokens, events, self.coverage_windows)
+        metadata = tuple(self.repository.list_token_metadata(as_of=cutoff))
+        return ScanDataset(tokens, events, self.coverage_windows, metadata)
 
 
 class FixtureMarketDataSource(SQLiteMarketDataSource):

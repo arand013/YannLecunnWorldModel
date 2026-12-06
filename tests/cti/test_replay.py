@@ -15,8 +15,8 @@ def test_fixture_ingests_and_replays_deterministically(tmp_path):
     second = ingest_fixture(FIXTURE, repository)
     second_events = replay_events(repository)
 
-    assert (first.accepted, first.duplicates, first.rejected) == (4, 0, 0)
-    assert (second.accepted, second.duplicates, second.rejected) == (0, 4, 0)
+    assert (first.accepted, first.duplicates, first.rejected) == (5, 0, 0)
+    assert (second.accepted, second.duplicates, second.rejected) == (0, 5, 0)
     assert [event.source_event_id for event in first_events] == [
         "snapshot-a", "snapshot-b", "trade-a"
     ]

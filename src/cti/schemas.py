@@ -48,6 +48,13 @@ class TokenIdentity(VersionedRecord):
     chain_id: str = Field(min_length=1)
     address: str = Field(min_length=1)
     first_seen_at: datetime
+
+
+class TokenMetadataObservation(VersionedRecord):
+    source_id: str = Field(min_length=1)
+    source_event_id: str = Field(min_length=1)
+    chain_id: str = Field(min_length=1)
+    token_address: str = Field(min_length=1)
     observed_at: datetime
     name: str | None = None
     symbol: str | None = None

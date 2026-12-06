@@ -13,12 +13,13 @@ from pydantic import ValidationError
 from cti.config import CTIConfig
 from cti.errors import CTIError
 from cti.logging import configure_logging
-from cti.schemas import MarketSnapshot, TokenIdentity, TradeEvent
+from cti.schemas import MarketSnapshot, TokenIdentity, TokenMetadataObservation, TradeEvent
 from cti.storage.sqlite import SQLiteRepository
 
 logger = logging.getLogger("cti.replay")
 _RECORD_TYPES = {
     "token": TokenIdentity,
+    "token_metadata": TokenMetadataObservation,
     "market_snapshot": MarketSnapshot,
     "trade_event": TradeEvent,
 }
@@ -63,6 +64,8 @@ def ingest_fixture(
 
                 if isinstance(record, TokenIdentity):
                     inserted = repository.store_token(record)
+                elif isinstance(record, TokenMetadataObservation):
+                    inserted = repository.store_token_metadata(record)
                 elif isinstance(record, MarketSnapshot):
                     inserted = repository.store_snapshot(record)
                 else:

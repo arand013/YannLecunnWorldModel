@@ -4,9 +4,9 @@ Phase 1 adds an offline CTI package alongside `counterfactual_wm`. It does not c
 
 ## Records and provenance
 
-The versioned Pydantic contracts are `TokenIdentity`, `MarketSnapshot`, `TradeEvent`, and `DataQualityMetadata`. Each record rejects unknown fields. Timestamps must include a timezone and are normalized to UTC. Prices and quantities use `Decimal`; USD and token units are named in the field.
+The versioned Pydantic contracts are `TokenIdentity`, `TokenMetadataObservation`, `MarketSnapshot`, `TradeEvent`, and `DataQualityMetadata`. Each record rejects unknown fields. Timestamps must include a timezone and are normalized to UTC. Prices and quantities use `Decimal`; USD and token units are named in the field.
 
-Token identities are scoped by `(source_id, chain_id, address)`. Events are keyed by `(source_id, source_event_id)` and require a matching token identity for the same source. Snapshot and trade records preserve event time separately from observation/ingestion time.
+Stable token identities are scoped by `(source_id, chain_id, address)` and contain `first_seen_at`. Names and symbols are not identity fields: each source-specific `TokenMetadataObservation` has its own source event ID and observation timestamp, so renames are retained without changing token identity. Events are keyed by `(source_id, source_event_id)` and require a matching token identity for the same source. Snapshot and trade records preserve event time separately from observation/ingestion time.
 
 Optional market values remain `null` and their field names are recorded in `data_quality.missing_fields`. Stale records and out-of-order arrivals are retained with quality issues. Staleness uses `CTI_STALE_AFTER_SECONDS` relative to the record's observation time. Out-of-order means an event time is earlier than a previously ingested event from the same source.
 
@@ -14,7 +14,7 @@ Identical event IDs and content are idempotent. Reusing an event ID with changed
 
 ## Storage and replay
 
-`SQLiteRepository` initializes a versioned schema and stores tokens, snapshots, trades, and rejected-input metadata in separate tables. Foreign keys require token identities before events. Persistence failures raise `PersistenceError` and are logged as JSON records.
+`SQLiteRepository` initializes a versioned schema and stores stable tokens, token metadata observations, snapshots, trades, and rejected-input metadata in separate tables. Existing schema-version-1 databases migrate transactionally and preserve their first name/symbol as an initial metadata observation. Foreign keys require token identities before observations and events. Persistence failures raise `PersistenceError` and are logged as JSON records.
 
 Replay order is `(event_time, source_id, source_event_id, record_type)`, independent of insertion order. An `as_of` replay includes an event only when both its event time and observation time are at or before the cutoff, preventing late-arriving or future-dated data from leaking into an earlier view.
 
