@@ -122,7 +122,7 @@ def test_future_dated_snapshot_does_not_change_as_of_candidate(tmp_path):
         chain_id="solana",
         token_address="token-1",
         event_time=AS_OF + timedelta(seconds=10),
-        observed_at=AS_OF + timedelta(seconds=10),
+        observed_at=AS_OF,
         price_usd=Decimal("99"),
         liquidity_usd=Decimal("999999"),
     ))
