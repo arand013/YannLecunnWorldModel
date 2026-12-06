@@ -259,6 +259,17 @@ class SQLiteRepository:
         )
         return TokenIdentity.model_validate_json(row["payload"]) if row else None
 
+    def list_tokens(self) -> list[TokenIdentity]:
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    "SELECT payload FROM tokens ORDER BY source_id, chain_id, address"
+                ).fetchall()
+        except sqlite3.Error as exc:
+            logger.exception("CTI token listing failed", extra={"event": "token_list_failed"})
+            raise PersistenceError("could not list CTI token identities") from exc
+        return [TokenIdentity.model_validate_json(row["payload"]) for row in rows]
+
     def get_snapshot(self, source_id: str, source_event_id: str) -> MarketSnapshot | None:
         row = self._get_payload(
             "SELECT payload FROM market_snapshots WHERE source_id = ? AND source_event_id = ?",

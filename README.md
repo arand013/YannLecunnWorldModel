@@ -25,6 +25,7 @@ The actual outcome \(z_{t+1}\) carries event-specific disturbance information. T
 - [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) — independent reviewer/implementer workflow.
 - [docs/CTI_PROJECT_CHECKLIST.md](docs/CTI_PROJECT_CHECKLIST.md) — project scope, design, and agent handoff checklist.
 - [docs/cti_phase1.md](docs/cti_phase1.md) — Phase 1 contracts, storage semantics, and fixture replay instructions.
+- [docs/cti_phase2.md](docs/cti_phase2.md) — Phase 2 offline scanner features, scoring, coverage, and run instructions.
 - [.github/agents/](.github/agents/) — CTI Reviewer and CTI Implementer agent profiles.
 - [docs/paper_notes.md](docs/paper_notes.md) — plain-language paper notes and assumptions.
 - [src/counterfactual_wm/](src/counterfactual_wm/) — synthetic dynamics and counterfactual estimators.
