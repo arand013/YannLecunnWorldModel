@@ -6,7 +6,7 @@ Build a clear, testable implementation of the counterfactual world-model method 
 
 The work is staged: understand the mathematics, implement a minimal baseline, test the paper's assumptions and failure modes, then explore a decision-support application. The initial goal is scientific understanding and reproducibility—not a profitable trading system.
 
-## Research question
+## Related application-track plan\n\nThe separate Pump.fun CTI application roadmap is maintained in [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md). The independent reviewer/implementer process is documented in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). Keep the research track and market application track separate; success in synthetic research does not establish trading performance.\n\n## Research question
 
 Can an observed factual outcome, corrected by the world model's predicted action difference, estimate what would have happened under an alternative action while retaining the same event-specific disturbance?
 
