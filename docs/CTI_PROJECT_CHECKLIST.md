@@ -23,7 +23,7 @@ Use this checklist to keep project scope, decisions, and handoffs consistent. Up
 
 ## Current gate: CTI Phase 1 design
 
-**Status: Owner approved the recommended design in chat; record the approval on Issue #2. Implementation is in progress on `cti/phase-1-foundation`.**
+**Phase 1 status: merged; independent implementation review and Issue #2 closure remain outstanding. Phase 2 status: Issue #4 approved; implementation in progress on `cti/phase-2-offline-scanner`.**
 
 ### Scope alignment
 
@@ -104,8 +104,8 @@ Keep phase status current. A phase is complete only when its acceptance criteria
 | Phase | Scope summary | Status |
 | --- | --- | --- |
 | Phase 0 | Baseline, specification, separation of research and CTI tracks | [ ] Not started |
-| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] In progress; owner approval in chat, Issue #2 record pending |
-| Phase 2 | Market intelligence and token scanner | [ ] Not started |
+| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; independent review and Issue #2 closure pending |
+| Phase 2 | Market intelligence and token scanner | [ ] In progress; fixture-only scope approved in Issue #4 |
 | Phase 3 | Early-entry and momentum strategy baselines | [ ] Not started |
 | Phase 4 | Predictive world-model baselines and evaluation | [ ] Not started |
 | Phase 5 | Counterfactual scenario evaluation | [ ] Not started |
