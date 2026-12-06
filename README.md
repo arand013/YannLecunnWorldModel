@@ -20,7 +20,7 @@ The actual outcome \(z_{t+1}\) carries event-specific disturbance information. T
 
 ## Repository map
 
-- [PROJECT_PLAN.md](PROJECT_PLAN.md) — milestones, architecture, and acceptance criteria.
+- [PROJECT_PLAN.md](PROJECT_PLAN.md) — counterfactual world-model research plan.\n- [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md) — expanded Pump.fun CTI implementation plan.\n- [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) — independent reviewer/implementer workflow.\n- [.github/agents/](.github/agents/) — CTI Reviewer and CTI Implementer agent profiles.
 - [docs/paper_notes.md](docs/paper_notes.md) — plain-language paper notes and assumptions.
 - [src/counterfactual_wm/](src/counterfactual_wm/) — synthetic dynamics and counterfactual estimators.
 - [tests/](tests/) — unit tests for the estimator.
