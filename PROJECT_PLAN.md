@@ -6,7 +6,11 @@ Build a clear, testable implementation of the counterfactual world-model method 
 
 The work is staged: understand the mathematics, implement a minimal baseline, test the paper's assumptions and failure modes, then explore a decision-support application. The initial goal is scientific understanding and reproducibility—not a profitable trading system.
 
-## Related application-track plan\n\nThe separate Pump.fun CTI application roadmap is maintained in [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md). The independent reviewer/implementer process is documented in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). Keep the research track and market application track separate; success in synthetic research does not establish trading performance.\n\n## Research question
+## Related application-track plan
+
+The separate Pump.fun CTI application roadmap is maintained in [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md). The independent reviewer/implementer process is documented in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). Keep the research track and market application track separate; success in synthetic research does not establish trading performance.
+
+## Research question
 
 Can an observed factual outcome, corrected by the world model's predicted action difference, estimate what would have happened under an alternative action while retaining the same event-specific disturbance?
 
@@ -54,6 +58,8 @@ The earlier concept is to study Pump.fun early-entry and momentum strategies. If
 4. Counterfactual engine (“what if this entry/exit/hold decision had been different?”).
 5. Decision and risk controls.
 6. Learning, evaluation, and experiment memory.
+
+The CTI reviewer/implementer handoff is documented in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). Track project scope and approvals in [docs/CTI_PROJECT_CHECKLIST.md](docs/CTI_PROJECT_CHECKLIST.md); the market track remains offline/backtesting/paper-trading only.
 
 Market data is not equivalent to a smooth physical system: liquidity, slippage, adversarial behavior, regime changes, and discontinuous events may violate the paper's assumptions. Treat any market transfer as a hypothesis to test, not an assumed result.
 

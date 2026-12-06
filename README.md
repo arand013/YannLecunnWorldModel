@@ -20,7 +20,12 @@ The actual outcome \(z_{t+1}\) carries event-specific disturbance information. T
 
 ## Repository map
 
-- [PROJECT_PLAN.md](PROJECT_PLAN.md) — counterfactual world-model research plan.\n- [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md) — expanded Pump.fun CTI implementation plan.\n- [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) — independent reviewer/implementer workflow.\n- [.github/agents/](.github/agents/) — CTI Reviewer and CTI Implementer agent profiles.
+- [PROJECT_PLAN.md](PROJECT_PLAN.md) — counterfactual world-model research plan.
+- [docs/CTI_IMPLEMENTATION_ROADMAP.md](docs/CTI_IMPLEMENTATION_ROADMAP.md) — expanded Pump.fun CTI implementation plan.
+- [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) — independent reviewer/implementer workflow.
+- [docs/CTI_PROJECT_CHECKLIST.md](docs/CTI_PROJECT_CHECKLIST.md) — project scope, design, and agent handoff checklist.
+- [docs/cti_phase1.md](docs/cti_phase1.md) — Phase 1 contracts, storage semantics, and fixture replay instructions.
+- [.github/agents/](.github/agents/) — CTI Reviewer and CTI Implementer agent profiles.
 - [docs/paper_notes.md](docs/paper_notes.md) — plain-language paper notes and assumptions.
 - [src/counterfactual_wm/](src/counterfactual_wm/) — synthetic dynamics and counterfactual estimators.
 - [tests/](tests/) — unit tests for the estimator.
