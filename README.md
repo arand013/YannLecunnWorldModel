@@ -22,13 +22,24 @@ The actual outcome \(z_{t+1}\) carries event-specific disturbance information. T
 
 - [PROJECT_PLAN.md](PROJECT_PLAN.md) — milestones, architecture, and acceptance criteria.
 - [docs/paper_notes.md](docs/paper_notes.md) — plain-language paper notes and assumptions.
-- [src/](src/) — implementation (to be added).
-- [tests/](tests/) — unit and regression tests (to be added).
-- [experiments/](experiments/) — reproducible experiments (to be added).
+- [src/counterfactual_wm/](src/counterfactual_wm/) — synthetic dynamics and counterfactual estimators.
+- [tests/](tests/) — unit tests for the estimator.
+- [experiments/run_toy_experiment.py](experiments/run_toy_experiment.py) — seeded baseline comparison.
+- [docs/paper_notes.md](docs/paper_notes.md) — paper summary, assumptions, and limitations.
 
 ## Getting started
 
-The initial commit establishes the research plan and documentation. Implementation dependencies and runnable examples will be added in the first engineering milestone.
+Install and run the first toy experiment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+PYTHONPATH=src python experiments/run_toy_experiment.py
+PYTHONPATH=src pytest
+```
+
+The experiment writes `results/toy_results.csv`. It compares a direct alternative-action prediction with residual reuse in a smooth synthetic system.
 
 ## Primary reference
 
