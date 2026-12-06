@@ -311,10 +311,16 @@ class StrategyEngine:
     def evaluate(self, dataset: ScanDataset, decision_time: datetime) -> list[StrategySignal]:
         cutoff = _utc(decision_time)
         candidates = self.scanner.scan(dataset, cutoff)
+        metadata_available = {
+            (item.source_id, item.chain_id, item.token_address)
+            for item in dataset.token_metadata
+            if item.observed_at <= cutoff
+        }
         tokens = {
             (token.source_id, token.chain_id, token.address): token
             for token in dataset.tokens
-            if token.observed_at <= cutoff
+            if token.first_seen_at <= cutoff
+            and (token.source_id, token.chain_id, token.address) in metadata_available
         }
         signals = []
         for candidate in candidates:

@@ -20,7 +20,6 @@ def make_token(source_id="fixture"):
         chain_id="solana",
         address="token-1",
         first_seen_at=BASE_TIME,
-        observed_at=BASE_TIME,
     )
 
 

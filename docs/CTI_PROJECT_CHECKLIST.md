@@ -21,9 +21,9 @@ Use this checklist to keep project scope, decisions, and handoffs consistent. Up
 - [ ] Keep missing data explicit; never silently replace it with zero.
 - [ ] Report negative results and limitations. Never claim tests, data access, or performance results that were not verified.
 
-## Phase 1 design and approval record
+## Current gate: CTI maintenance
 
-**Phase 1 implementation: merged; Issue #2 is closed. Independent implementation review was not recorded. Phase 2 implementation: merged; Issue #4 is closed. Independent implementation review was not recorded. Current gate: Phase 3 implementation is approved in Issue #6 and in progress on `cti/phase-3-strategy-baselines`.**
+**Phases 1 and 2 are merged, with post-merge audits recorded on PRs #3 and #5; their follow-ups are in Issue #8. Phase 3 is merged in PR #7; its independent implementation review is not recorded. Maintenance PR #9 is open, with CI passing and reviewer approval pending.**
 
 ### Scope alignment
 
@@ -104,9 +104,10 @@ Keep phase status current. A phase is complete only when its acceptance criteria
 | Phase | Scope summary | Status |
 | --- | --- | --- |
 | Phase 0 | Baseline, specification, separation of research and CTI tracks | [ ] Not started |
-| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; independent implementation review not recorded |
-| Phase 2 | Market intelligence and token scanner | [ ] Merged; independent implementation review not recorded |
-| Phase 3 | Early-entry and momentum strategy baselines | [ ] In progress; configurable thresholds and evaluation-only ledger approved in Issue #6 |
+| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; post-merge audit recorded; follow-ups in Issue #8 |
+| Phase 2 | Market intelligence and token scanner | [ ] Merged; post-merge audit recorded; follow-ups in Issue #8 |
+| Phase 3 | Early-entry and momentum strategy baselines | [ ] Merged; independent implementation review not recorded |
+| Maintenance | Token metadata history, scanner edge tests, migration hardening, CI | [ ] In progress in Issue #8 |
 | Phase 4 | Predictive world-model baselines and evaluation | [ ] Not started |
 | Phase 5 | Counterfactual scenario evaluation | [ ] Not started |
 | Phase 6 | Decision and risk controls; paper-only execution simulation | [ ] Not started |

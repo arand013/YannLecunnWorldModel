@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from cti.schemas import DataQualityCode, MarketSnapshot, TokenIdentity, TradeEvent
+from cti.schemas import DataQualityCode, MarketSnapshot, TokenIdentity, TokenMetadataObservation, TradeEvent
 from cti.market_intelligence.source import CoverageWindow, ScanDataset
 
 
@@ -28,8 +28,10 @@ class ScannerCandidate(BaseModel):
     source_id: str
     chain_id: str
     token_address: str
+    metadata_source_event_id: str | None = None
     name: str | None = None
     symbol: str | None = None
+    metadata_observed_at: datetime | None = None
     as_of: datetime
     latest_snapshot_event_time: datetime | None = None
     latest_snapshot_observed_at: datetime | None = None
@@ -51,6 +53,7 @@ class ScannerCandidate(BaseModel):
 
     @field_validator(
         "as_of",
+        "metadata_observed_at",
         "latest_snapshot_event_time",
         "latest_snapshot_observed_at",
         "latest_trade_event_time",
@@ -71,13 +74,29 @@ class MarketScanner:
         cutoff = _utc(as_of)
         window_start = cutoff - timedelta(seconds=self.config.trade_window_seconds)
         coverage_by_source = {item.source_id: item for item in dataset.coverage_windows}
-        visible_tokens = [token for token in dataset.tokens if token.observed_at <= cutoff]
+        metadata_by_token: dict[tuple[str, str, str], list[TokenMetadataObservation]] = {}
+        for observation in dataset.token_metadata:
+            if observation.observed_at <= cutoff:
+                key = (observation.source_id, observation.chain_id, observation.token_address)
+                metadata_by_token.setdefault(key, []).append(observation)
+        visible_tokens = [
+            token for token in dataset.tokens
+            if token.first_seen_at <= cutoff
+            and (token.source_id, token.chain_id, token.address) in metadata_by_token
+        ]
         visible_events = [
             event for event in dataset.events
             if event.event_time <= cutoff and event.observed_at <= cutoff
         ]
         candidates = [
-            self._candidate(token, visible_events, coverage_by_source.get(token.source_id), cutoff, window_start)
+            self._candidate(
+                token,
+                visible_events,
+                metadata_by_token[(token.source_id, token.chain_id, token.address)],
+                coverage_by_source.get(token.source_id),
+                cutoff,
+                window_start,
+            )
             for token in visible_tokens
         ]
         return sorted(
@@ -97,10 +116,16 @@ class MarketScanner:
         self,
         token: TokenIdentity,
         events: list[MarketSnapshot | TradeEvent],
+        metadata_observations: list[TokenMetadataObservation],
         coverage: CoverageWindow | None,
         cutoff: datetime,
         window_start: datetime,
     ) -> ScannerCandidate:
+        latest_metadata = max(
+            metadata_observations,
+            key=lambda item: (item.observed_at, item.source_event_id),
+            default=None,
+        )
         token_events = [
             event for event in events
             if event.source_id == token.source_id
@@ -122,6 +147,21 @@ class MarketScanner:
         )
         warnings: set[str] = set()
         missing_fields: set[str] = set()
+        if latest_metadata is None:
+            missing_fields.update(("name", "symbol"))
+            warnings.add("no_token_metadata_observation_as_of_decision_time")
+        else:
+            if latest_metadata.name is None:
+                missing_fields.add("name")
+            if latest_metadata.symbol is None:
+                missing_fields.add("symbol")
+            missing_fields.update(latest_metadata.data_quality.missing_fields)
+            if (cutoff - latest_metadata.observed_at).total_seconds() > self.config.stale_after_seconds:
+                warnings.add("token_metadata_is_stale_at_decision_time")
+            warnings.update(
+                f"token_metadata:{issue.code.value}:{issue.message}"
+                for issue in latest_metadata.data_quality.issues
+            )
         snapshot_age = None
         snapshot_marked_stale = False
         if latest_snapshot is None:
@@ -168,8 +208,10 @@ class MarketScanner:
             source_id=token.source_id,
             chain_id=token.chain_id,
             token_address=token.address,
-            name=token.name,
-            symbol=token.symbol,
+            metadata_source_event_id=latest_metadata.source_event_id if latest_metadata else None,
+            name=latest_metadata.name if latest_metadata else None,
+            symbol=latest_metadata.symbol if latest_metadata else None,
+            metadata_observed_at=latest_metadata.observed_at if latest_metadata else None,
             as_of=cutoff,
             latest_snapshot_event_time=latest_snapshot.event_time if latest_snapshot else None,
             latest_snapshot_observed_at=latest_snapshot.observed_at if latest_snapshot else None,
