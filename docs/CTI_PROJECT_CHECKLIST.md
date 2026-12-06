@@ -21,9 +21,9 @@ Use this checklist to keep project scope, decisions, and handoffs consistent. Up
 - [ ] Keep missing data explicit; never silently replace it with zero.
 - [ ] Report negative results and limitations. Never claim tests, data access, or performance results that were not verified.
 
-## Current gate: CTI Phase 1 design
+## Phase 1 design and approval record
 
-**Phase 1 status: merged; independent implementation review and Issue #2 closure remain outstanding. Phase 2 status: Issue #4 approved; implementation in progress on `cti/phase-2-offline-scanner`.**
+**Phase 1 implementation: merged; Issue #2 is closed. Independent implementation review was not recorded. Phase 2 implementation: merged; Issue #4 is closed. Independent implementation review was not recorded. Current gate: Phase 3 implementation is approved in Issue #6 and in progress on `cti/phase-3-strategy-baselines`.**
 
 ### Scope alignment
 
@@ -104,9 +104,9 @@ Keep phase status current. A phase is complete only when its acceptance criteria
 | Phase | Scope summary | Status |
 | --- | --- | --- |
 | Phase 0 | Baseline, specification, separation of research and CTI tracks | [ ] Not started |
-| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; independent review and Issue #2 closure pending |
-| Phase 2 | Market intelligence and token scanner | [ ] In progress; fixture-only scope approved in Issue #4 |
-| Phase 3 | Early-entry and momentum strategy baselines | [ ] Not started |
+| Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; independent implementation review not recorded |
+| Phase 2 | Market intelligence and token scanner | [ ] Merged; independent implementation review not recorded |
+| Phase 3 | Early-entry and momentum strategy baselines | [ ] In progress; configurable thresholds and evaluation-only ledger approved in Issue #6 |
 | Phase 4 | Predictive world-model baselines and evaluation | [ ] Not started |
 | Phase 5 | Counterfactual scenario evaluation | [ ] Not started |
 | Phase 6 | Decision and risk controls; paper-only execution simulation | [ ] Not started |
