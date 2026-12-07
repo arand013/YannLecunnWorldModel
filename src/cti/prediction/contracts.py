@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import StrEnum
+import hashlib
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -20,6 +21,11 @@ class ForecastConfig(BaseModel):
     horizon_ms: int = Field(default=300000, gt=0)
     lookback_snapshots: int = Field(default=3, gt=0)
     max_feature_age_seconds: int = Field(default=300, gt=0)
+
+    @property
+    def fingerprint(self) -> str:
+        payload = self.model_dump_json(include={"horizon_ms", "lookback_snapshots", "max_feature_age_seconds"})
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
 class ForecastResult(BaseModel):

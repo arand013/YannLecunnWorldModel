@@ -102,7 +102,7 @@ def test_walk_forward_evaluation_is_chronological_and_scoped():
     )
 
     assert [summary.model_name for summary in summaries] == ["persistence", "rolling_mean"]
-    assert all(summary.emitted == 0 for summary in summaries)
+    assert all(summary.emitted == 3 for summary in summaries)
 
 
 def test_future_event_time_is_not_used_as_feature():
@@ -135,7 +135,14 @@ def test_horizon_controls_evaluation_target():
         ForecastConfig(horizon_ms=60000),
     )
 
-    assert all(summary.emitted == 2 for summary in summaries)
+    assert all(summary.emitted == 3 for summary in summaries)
+    persistence = summaries[0]
+    rolling = summaries[1]
+    assert persistence.mae == Decimal("10")
+    assert persistence.rmse == Decimal("10")
+    assert persistence.interval_coverage == Decimal("0")
+    assert rolling.mae == Decimal("12.5")
+    assert rolling.interval_coverage == Decimal("0")
 
 
 def test_missing_target_is_reported_separately():
@@ -162,3 +169,44 @@ def test_missing_target_is_reported_separately():
     )
 
     assert all(summary.missing_targets >= 1 for summary in summaries)
+
+
+def test_late_arrival_with_old_event_time_is_stale():
+    old_event = MarketSnapshot(
+        source_id="source-a",
+        source_event_id="late",
+        chain_id="solana",
+        token_address="address",
+        event_time=START,
+        observed_at=START + timedelta(minutes=10),
+        price_usd=Decimal("20"),
+    )
+
+    result = PersistenceBaseline(
+        ForecastConfig(max_feature_age_seconds=300)
+    ).predict(
+        [old_event],
+        START + timedelta(minutes=10),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.ABSTAIN
+    assert "stale_feature" in result.reason_codes
+
+
+def test_conflicting_duplicate_identity_abstains():
+    first = snapshot(1, "20")
+    conflicting = snapshot(1, "99")
+
+    result = PersistenceBaseline().predict(
+        [first, conflicting],
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.ABSTAIN
+    assert "duplicate_conflict" in result.reason_codes

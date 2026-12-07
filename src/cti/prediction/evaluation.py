@@ -12,6 +12,10 @@ from cti.schemas import MarketSnapshot
 @dataclass(frozen=True)
 class EvaluationSummary:
     model_name: str
+    model_version: str
+    config_version: str
+    feature_version: str
+    horizon_ms: int
     emitted: int
     abstained: int
     missing_targets: int
@@ -53,25 +57,6 @@ def walk_forward_evaluate(
         missing_targets = 0
 
         for index, origin_snapshot in enumerate(sequence):
-            if origin_snapshot.price_usd is None:
-                abstained += 1
-                continue
-            horizon_time = origin_snapshot.event_time + timedelta(milliseconds=settings.horizon_ms)
-            target_snapshot = next(
-                (
-                    snapshot
-                    for snapshot in sequence[index + 1:]
-                    if snapshot.event_time >= horizon_time
-                    and snapshot.observed_at >= origin_snapshot.observed_at
-                ),
-                None,
-            )
-            if target_snapshot is None:
-                missing_targets += 1
-                continue
-            if target_snapshot.price_usd is None:
-                missing_targets += 1
-                continue
             result = predictor.predict(
                 sequence,
                 origin_snapshot.observed_at,
@@ -81,9 +66,26 @@ def walk_forward_evaluate(
             )
             if result.state is ForecastState.ABSTAIN or result.point_estimate is None:
                 abstained += 1
+            else:
+                emitted += 1
+            horizon_time = origin_snapshot.event_time + timedelta(milliseconds=settings.horizon_ms)
+            target_snapshot = next(
+                (
+                    snapshot
+                    for snapshot in sequence[index + 1:]
+                    if snapshot.event_time >= horizon_time
+                    and snapshot.observed_at > origin_snapshot.observed_at
+                ),
+                None,
+            )
+            if target_snapshot is None:
+                missing_targets += 1
                 continue
-
-            emitted += 1
+            if target_snapshot.price_usd is None:
+                missing_targets += 1
+                continue
+            if result.state is ForecastState.ABSTAIN or result.point_estimate is None:
+                continue
             error = abs(result.point_estimate - target_snapshot.price_usd)
             errors.append(error)
             if result.interval_low is not None and result.interval_high is not None:
@@ -101,6 +103,10 @@ def walk_forward_evaluate(
         summaries.append(
             EvaluationSummary(
                 model_name=predictor.model_name,
+                model_version=predictor.model_version,
+                config_version=settings.fingerprint,
+                feature_version="market-snapshot-price-v1",
+                horizon_ms=settings.horizon_ms,
                 emitted=emitted,
                 abstained=abstained,
                 missing_targets=missing_targets,

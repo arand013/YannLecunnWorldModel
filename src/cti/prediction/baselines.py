@@ -26,6 +26,9 @@ class PersistenceBaseline:
         chain_id: str,
         token_address: str,
     ) -> ForecastResult:
+        conflict = self._duplicate_conflict(snapshots, source_id, chain_id, token_address)
+        if conflict:
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         eligible = [
             snapshot
             for snapshot in snapshots
@@ -42,7 +45,8 @@ class PersistenceBaseline:
 
         latest = eligible[-1]
         feature_age = prediction_origin - latest.observed_at
-        if feature_age > timedelta(seconds=self.config.max_feature_age_seconds):
+        event_age = prediction_origin - latest.event_time
+        if feature_age > timedelta(seconds=self.config.max_feature_age_seconds) or event_age > timedelta(seconds=self.config.max_feature_age_seconds):
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "stale_feature")
 
         point = latest.price_usd
@@ -59,7 +63,7 @@ class PersistenceBaseline:
         return ForecastResult(
             model_name=self.model_name,
             model_version=self.model_version,
-            config_version=self.config.config_version,
+            config_version=self.config.fingerprint,
             source_id=source_id,
             chain_id=chain_id,
             token_address=token_address,
@@ -83,7 +87,7 @@ class PersistenceBaseline:
         return ForecastResult(
             model_name=self.model_name,
             model_version=self.model_version,
-            config_version=self.config.config_version,
+            config_version=self.config.fingerprint,
             source_id=source_id,
             chain_id=chain_id,
             token_address=token_address,
@@ -92,6 +96,27 @@ class PersistenceBaseline:
             state=ForecastState.ABSTAIN,
             reason_codes=[reason],
         )
+
+    @staticmethod
+    def _duplicate_conflict(
+        snapshots: list[MarketSnapshot],
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+    ) -> bool:
+        identities: dict[str, tuple[datetime, datetime, Decimal | None]] = {}
+        for snapshot in snapshots:
+            if (
+                snapshot.source_id != source_id
+                or snapshot.chain_id != chain_id
+                or snapshot.token_address != token_address
+            ):
+                continue
+            identity = (snapshot.event_time, snapshot.observed_at, snapshot.price_usd)
+            previous = identities.setdefault(snapshot.source_event_id, identity)
+            if previous != identity:
+                return True
+        return False
 
 
 class RollingMeanBaseline(PersistenceBaseline):
@@ -106,6 +131,8 @@ class RollingMeanBaseline(PersistenceBaseline):
         chain_id: str,
         token_address: str,
     ) -> ForecastResult:
+        if self._duplicate_conflict(snapshots, source_id, chain_id, token_address):
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         eligible = [
             snapshot
             for snapshot in snapshots
@@ -122,7 +149,17 @@ class RollingMeanBaseline(PersistenceBaseline):
 
         recent = eligible[-self.config.lookback_snapshots:]
         feature_age = prediction_origin - recent[-1].observed_at
-        if feature_age > timedelta(seconds=self.config.max_feature_age_seconds):
+        event_age = prediction_origin - recent[-1].event_time
+        recent_too_old = any(
+            prediction_origin - snapshot.event_time
+            > timedelta(seconds=self.config.max_feature_age_seconds)
+            for snapshot in recent
+        )
+        if (
+            feature_age > timedelta(seconds=self.config.max_feature_age_seconds)
+            or event_age > timedelta(seconds=self.config.max_feature_age_seconds)
+            or recent_too_old
+        ):
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "stale_feature")
 
         prices = [snapshot.price_usd for snapshot in recent if snapshot.price_usd is not None]
