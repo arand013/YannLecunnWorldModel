@@ -9,6 +9,7 @@
 - **Phase 1:** Foundation merged to `main` by PR #3. A post-merge CTI Reviewer audit is recorded on PR #3; follow-up findings are tracked in Issue #8.
 - **Phase 2:** Offline scanner merged to `main` by PR #5. A post-merge CTI Reviewer audit is recorded on PR #5; follow-up findings are tracked in Issue #8.
 - **Phase 3:** Rule-based strategy baselines merged to `main` by PR #7. The maintenance issue #8 preserves its thresholds and updates compatibility with timestamped token metadata.
+- **Phase 4:** Predictive baseline implementation is in progress on a feature branch under approved Issue #10.
 - **Issue #8:** Stable token identity/metadata history, scanner edge coverage, schema migration hardening, CI, and documentation status.
 
 ## 1. Mission
