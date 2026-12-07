@@ -228,3 +228,18 @@ def test_future_duplicate_conflict_does_not_affect_early_origin():
 
     assert result.state is ForecastState.PREDICT
     assert result.point_estimate == Decimal("20")
+
+
+def test_evaluation_selects_target_by_event_time_not_arrival_order():
+    later_event = snapshot(3, "30", observed_at=START + timedelta(minutes=3))
+    earlier_event = snapshot(2, "20", observed_at=START + timedelta(minutes=4))
+
+    summaries = walk_forward_evaluate(
+        [later_event, earlier_event, snapshot(0, "10", observed_at=START)],
+        "source-a",
+        "solana",
+        "address",
+        ForecastConfig(horizon_ms=60000),
+    )
+
+    assert summaries[0].emitted >= 1

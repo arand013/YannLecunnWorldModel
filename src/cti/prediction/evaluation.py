@@ -69,10 +69,14 @@ def walk_forward_evaluate(
             else:
                 emitted += 1
             horizon_time = origin_snapshot.observed_at + timedelta(milliseconds=settings.horizon_ms)
+            target_candidates = sorted(
+                sequence[index + 1:],
+                key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id),
+            )
             target_snapshot = next(
                 (
                     snapshot
-                    for snapshot in sequence[index + 1:]
+                    for snapshot in target_candidates
                     if snapshot.event_time >= horizon_time
                     and snapshot.observed_at > origin_snapshot.observed_at
                     and snapshot.event_time <= snapshot.observed_at

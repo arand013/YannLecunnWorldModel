@@ -180,8 +180,8 @@ class RollingMeanBaseline(PersistenceBaseline):
             context.prec = 28
             point = sum(prices, Decimal("0")) / Decimal(len(prices))
             spread = max(prices) - min(prices)
-        low = max(Decimal("0"), point - spread)
-        high = point + spread
+            low = max(Decimal("0"), point - spread)
+            high = point + spread
         return ForecastResult(
             model_name=self.model_name,
             model_version=self.model_version,

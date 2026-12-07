@@ -16,8 +16,9 @@ PYTHONPATH=src .venv/bin/python -m pytest -q
 ## Synthetic metric example
 
 The horizon test uses snapshots at minutes 0 (`10`), 1 (`20`), and 3 (`30`) with a
-60-second horizon. The persistence baseline has MAE `10`, RMSE `10`, and interval
-coverage `0`. The rolling mean baseline has MAE `12.5` and interval coverage `0`.
+60-second horizon. The persistence baseline has MAE `10`, RMSE `10`, emitted
+predictions `3`, and interval coverage `0`. The rolling mean baseline has MAE
+`15`, emitted predictions `2`, and interval coverage `0`.
 
 These are deterministic fixture diagnostics only. They do not establish market
 predictive edge, profitability, or calibrated probability intervals.
@@ -25,8 +26,8 @@ predictive edge, profitability, or calibrated probability intervals.
 ## Limitations
 
 - Walk-forward evaluation uses adjacent eligible source-scoped snapshots.
-- Rolling intervals describe observed price ranges and are not calibrated
-  probability intervals.
+- Rolling intervals are an expanded heuristic (`mean ± observed spread`) and are
+  not calibrated probability intervals.
 - Conventional ML, calibration, outcome persistence, and later targets remain
   deferred.
 - Missing, stale, and duplicate observations are reported or abstained explicitly.
