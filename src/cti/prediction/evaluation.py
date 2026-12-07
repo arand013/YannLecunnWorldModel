@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from cti.prediction.baselines import PersistenceBaseline, RollingMeanBaseline
 from cti.prediction.contracts import ForecastConfig, ForecastState
@@ -68,7 +68,7 @@ def walk_forward_evaluate(
                 abstained += 1
             else:
                 emitted += 1
-            horizon_time = origin_snapshot.event_time + timedelta(milliseconds=settings.horizon_ms)
+            horizon_time = origin_snapshot.observed_at + timedelta(milliseconds=settings.horizon_ms)
             target_snapshot = next(
                 (
                     snapshot
@@ -93,13 +93,15 @@ def walk_forward_evaluate(
                 if result.interval_low <= target_snapshot.price_usd <= result.interval_high:
                     covered += 1
 
-        mae = sum(errors, Decimal("0")) / Decimal(len(errors)) if errors else None
-        rmse = (
-            (sum(error * error for error in errors) / Decimal(len(errors))).sqrt()
-            if errors
-            else None
-        )
-        coverage = Decimal(covered) / Decimal(interval_count) if interval_count else None
+        with localcontext() as context:
+            context.prec = 28
+            mae = sum(errors, Decimal("0")) / Decimal(len(errors)) if errors else None
+            rmse = (
+                (sum(error * error for error in errors) / Decimal(len(errors))).sqrt()
+                if errors
+                else None
+            )
+            coverage = Decimal(covered) / Decimal(interval_count) if interval_count else None
         summaries.append(
             EvaluationSummary(
                 model_name=predictor.model_name,

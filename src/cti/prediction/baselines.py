@@ -26,9 +26,6 @@ class PersistenceBaseline:
         chain_id: str,
         token_address: str,
     ) -> ForecastResult:
-        conflict = self._duplicate_conflict(snapshots, source_id, chain_id, token_address)
-        if conflict:
-            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         eligible = [
             snapshot
             for snapshot in snapshots
@@ -40,6 +37,8 @@ class PersistenceBaseline:
             and snapshot.price_usd is not None
         ]
         eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
+        if self._duplicate_conflict(eligible, source_id, chain_id, token_address):
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         if not eligible:
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
 
@@ -131,8 +130,6 @@ class RollingMeanBaseline(PersistenceBaseline):
         chain_id: str,
         token_address: str,
     ) -> ForecastResult:
-        if self._duplicate_conflict(snapshots, source_id, chain_id, token_address):
-            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         eligible = [
             snapshot
             for snapshot in snapshots
@@ -144,6 +141,8 @@ class RollingMeanBaseline(PersistenceBaseline):
             and snapshot.price_usd is not None
         ]
         eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
+        if self._duplicate_conflict(eligible, source_id, chain_id, token_address):
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         if not eligible:
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
 
@@ -170,7 +169,7 @@ class RollingMeanBaseline(PersistenceBaseline):
         return ForecastResult(
             model_name=self.model_name,
             model_version=self.model_version,
-            config_version=self.config.config_version,
+            config_version=self.config.fingerprint,
             source_id=source_id,
             chain_id=chain_id,
             token_address=token_address,

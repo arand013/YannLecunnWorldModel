@@ -210,3 +210,19 @@ def test_conflicting_duplicate_identity_abstains():
 
     assert result.state is ForecastState.ABSTAIN
     assert "duplicate_conflict" in result.reason_codes
+
+
+def test_future_duplicate_conflict_does_not_affect_early_origin():
+    future = snapshot(10, "99", observed_at=START + timedelta(minutes=10))
+    visible = snapshot(1, "20")
+
+    result = PersistenceBaseline().predict(
+        [visible, future],
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.PREDICT
+    assert result.point_estimate == Decimal("20")
