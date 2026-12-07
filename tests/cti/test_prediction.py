@@ -102,7 +102,8 @@ def test_walk_forward_evaluation_is_chronological_and_scoped():
     )
 
     assert [summary.model_name for summary in summaries] == ["persistence", "rolling_mean"]
-    assert all(summary.emitted == 3 for summary in summaries)
+    assert summaries[0].emitted == 3
+    assert summaries[1].emitted == 2
 
 
 def test_future_event_time_is_not_used_as_feature():
@@ -135,13 +136,14 @@ def test_horizon_controls_evaluation_target():
         ForecastConfig(horizon_ms=60000),
     )
 
-    assert all(summary.emitted == 3 for summary in summaries)
+    assert summaries[0].emitted == 3
+    assert summaries[1].emitted == 2
     persistence = summaries[0]
     rolling = summaries[1]
     assert persistence.mae == Decimal("10")
     assert persistence.rmse == Decimal("10")
     assert persistence.interval_coverage == Decimal("0")
-    assert rolling.mae == Decimal("12.5")
+    assert rolling.mae == Decimal("15")
     assert rolling.interval_coverage == Decimal("0")
 
 

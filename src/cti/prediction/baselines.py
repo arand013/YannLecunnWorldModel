@@ -1,7 +1,7 @@
 """Deterministic persistence and rolling price baselines."""
 
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from cti.prediction.contracts import (
     ForecastConfig,
@@ -34,11 +34,17 @@ class PersistenceBaseline:
             and snapshot.token_address == token_address
             and snapshot.event_time <= prediction_origin
             and snapshot.observed_at <= prediction_origin
+            and snapshot.event_time <= snapshot.observed_at
             and snapshot.price_usd is not None
         ]
         eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
         if self._duplicate_conflict(eligible, source_id, chain_id, token_address):
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
+        deduplicated: dict[str, MarketSnapshot] = {}
+        for snapshot in eligible:
+            deduplicated[snapshot.source_event_id] = snapshot
+        eligible = list(deduplicated.values())
+        eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
         if not eligible:
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
 
@@ -138,6 +144,7 @@ class RollingMeanBaseline(PersistenceBaseline):
             and snapshot.token_address == token_address
             and snapshot.event_time <= prediction_origin
             and snapshot.observed_at <= prediction_origin
+            and snapshot.event_time <= snapshot.observed_at
             and snapshot.price_usd is not None
         ]
         eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
@@ -145,6 +152,13 @@ class RollingMeanBaseline(PersistenceBaseline):
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "duplicate_conflict")
         if not eligible:
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
+        deduplicated: dict[str, MarketSnapshot] = {}
+        for snapshot in eligible:
+            deduplicated[snapshot.source_event_id] = snapshot
+        eligible = list(deduplicated.values())
+        eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
+        if len(eligible) < 2:
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "insufficient_history")
 
         recent = eligible[-self.config.lookback_snapshots:]
         feature_age = prediction_origin - recent[-1].observed_at
@@ -162,8 +176,10 @@ class RollingMeanBaseline(PersistenceBaseline):
             return self._abstain(source_id, chain_id, token_address, prediction_origin, "stale_feature")
 
         prices = [snapshot.price_usd for snapshot in recent if snapshot.price_usd is not None]
-        point = sum(prices, Decimal("0")) / Decimal(len(prices))
-        spread = max(prices) - min(prices)
+        with localcontext() as context:
+            context.prec = 28
+            point = sum(prices, Decimal("0")) / Decimal(len(prices))
+            spread = max(prices) - min(prices)
         low = max(Decimal("0"), point - spread)
         high = point + spread
         return ForecastResult(

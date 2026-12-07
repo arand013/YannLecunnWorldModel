@@ -41,7 +41,7 @@ def walk_forward_evaluate(
             and snapshot.chain_id == chain_id
             and snapshot.token_address == token_address
         ],
-        key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id),
+        key=lambda snapshot: (snapshot.observed_at, snapshot.event_time, snapshot.source_event_id),
     )
     summaries = []
     predictors = [
@@ -75,6 +75,7 @@ def walk_forward_evaluate(
                     for snapshot in sequence[index + 1:]
                     if snapshot.event_time >= horizon_time
                     and snapshot.observed_at > origin_snapshot.observed_at
+                    and snapshot.event_time <= snapshot.observed_at
                 ),
                 None,
             )
