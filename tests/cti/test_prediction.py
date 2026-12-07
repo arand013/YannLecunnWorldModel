@@ -1,0 +1,105 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from cti.prediction import (
+    ForecastConfig,
+    ForecastState,
+    PersistenceBaseline,
+    RollingMeanBaseline,
+    walk_forward_evaluate,
+)
+from cti.schemas import MarketSnapshot
+
+
+UTC = timezone.utc
+START = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def snapshot(
+    minute: int,
+    price: str,
+    *,
+    source_id: str = "source-a",
+    observed_at: datetime | None = None,
+) -> MarketSnapshot:
+    event_time = START + timedelta(minutes=minute)
+    return MarketSnapshot(
+        source_id=source_id,
+        source_event_id=f"{source_id}-{minute}",
+        chain_id="solana",
+        token_address="address",
+        event_time=event_time,
+        observed_at=observed_at or event_time,
+        price_usd=Decimal(price),
+    )
+
+
+def test_persistence_excludes_future_and_other_source_snapshots():
+    future = snapshot(2, "30", observed_at=START + timedelta(minutes=3))
+    other = snapshot(1, "999", source_id="source-b")
+    visible = snapshot(1, "20")
+
+    result = PersistenceBaseline().predict(
+        [future, other, visible],
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.PREDICT
+    assert result.point_estimate == Decimal("20")
+
+
+def test_persistence_abstains_when_feature_is_stale():
+    old = snapshot(0, "20")
+    result = PersistenceBaseline(
+        ForecastConfig(max_feature_age_seconds=30)
+    ).predict(
+        [old],
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.ABSTAIN
+    assert "stale_feature" in result.reason_codes
+
+
+def test_rolling_mean_uses_only_visible_lookback():
+    snapshots = [snapshot(0, "10"), snapshot(1, "20"), snapshot(2, "40", observed_at=START + timedelta(minutes=3))]
+
+    result = RollingMeanBaseline(
+        ForecastConfig(lookback_snapshots=2)
+    ).predict(
+        snapshots,
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.state is ForecastState.PREDICT
+    assert result.point_estimate == Decimal("15")
+    assert result.interval_low == Decimal("5")
+    assert result.interval_high == Decimal("25")
+
+
+def test_walk_forward_evaluation_is_chronological_and_scoped():
+    snapshots = [
+        snapshot(0, "10"),
+        snapshot(1, "20"),
+        snapshot(2, "30"),
+        snapshot(1, "999", source_id="source-b"),
+    ]
+
+    summaries = walk_forward_evaluate(
+        snapshots,
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert [summary.model_name for summary in summaries] == ["persistence", "rolling_mean"]
+    assert all(summary.emitted == 2 for summary in summaries)

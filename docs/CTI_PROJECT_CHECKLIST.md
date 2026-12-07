@@ -23,7 +23,7 @@ Use this checklist to keep project scope, decisions, and handoffs consistent. Up
 
 ## Current gate: CTI maintenance
 
-**Phases 1 and 2 are merged, with post-merge audits recorded on PRs #3 and #5; their follow-ups are in Issue #8. Phase 3 is merged in PR #7; its independent implementation review is not recorded. Maintenance PR #9 is open, with CI passing and reviewer approval pending.**
+**Phases 1 and 2 are merged with post-merge audits recorded on PRs #3 and #5. Issue #8 follow-ups and maintenance PR #9 are merged. Phase 3 is merged in PR #7. Phase 4 is in progress under approved Issue #10.**
 
 ### Scope alignment
 
@@ -107,8 +107,8 @@ Keep phase status current. A phase is complete only when its acceptance criteria
 | Phase 1 | Foundation, configuration, contracts, SQLite, deterministic fixture replay | [ ] Merged; post-merge audit recorded; follow-ups in Issue #8 |
 | Phase 2 | Market intelligence and token scanner | [ ] Merged; post-merge audit recorded; follow-ups in Issue #8 |
 | Phase 3 | Early-entry and momentum strategy baselines | [ ] Merged; independent implementation review not recorded |
-| Maintenance | Token metadata history, scanner edge tests, migration hardening, CI | [ ] In progress in Issue #8 |
-| Phase 4 | Predictive world-model baselines and evaluation | [ ] Not started |
+| Maintenance | Token metadata history, scanner edge tests, migration hardening, CI | [x] Merged by PR #9 for Issue #8 |
+| Phase 4 | Predictive world-model baselines and evaluation | [ ] In progress under Issue #10 |
 | Phase 5 | Counterfactual scenario evaluation | [ ] Not started |
 | Phase 6 | Decision and risk controls; paper-only execution simulation | [ ] Not started |
 | Phase 7 | Learning, memory, audit trail, and evaluation | [ ] Not started |

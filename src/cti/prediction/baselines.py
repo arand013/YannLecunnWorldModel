@@ -1,0 +1,145 @@
+"""Deterministic persistence and rolling price baselines."""
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from cti.prediction.contracts import (
+    ForecastConfig,
+    ForecastResult,
+    ForecastState,
+)
+from cti.schemas import MarketSnapshot
+
+
+class PersistenceBaseline:
+    model_name = "persistence"
+    model_version = "persistence-v1"
+
+    def __init__(self, config: ForecastConfig | None = None) -> None:
+        self.config = config or ForecastConfig()
+
+    def predict(
+        self,
+        snapshots: list[MarketSnapshot],
+        prediction_origin: datetime,
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+    ) -> ForecastResult:
+        eligible = [
+            snapshot
+            for snapshot in snapshots
+            if snapshot.source_id == source_id
+            and snapshot.chain_id == chain_id
+            and snapshot.token_address == token_address
+            and snapshot.observed_at <= prediction_origin
+            and snapshot.price_usd is not None
+        ]
+        eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
+        if not eligible:
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
+
+        latest = eligible[-1]
+        feature_age = prediction_origin - latest.observed_at
+        if feature_age > timedelta(seconds=self.config.max_feature_age_seconds):
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "stale_feature")
+
+        point = latest.price_usd
+        return self._predict(source_id, chain_id, token_address, prediction_origin, point)
+
+    def _predict(
+        self,
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+        origin: datetime,
+        point: Decimal,
+    ) -> ForecastResult:
+        return ForecastResult(
+            model_name=self.model_name,
+            model_version=self.model_version,
+            config_version=self.config.config_version,
+            source_id=source_id,
+            chain_id=chain_id,
+            token_address=token_address,
+            prediction_origin=origin,
+            horizon_ms=self.config.horizon_ms,
+            state=ForecastState.PREDICT,
+            point_estimate=point,
+            interval_low=point,
+            interval_high=point,
+            reason_codes=["latest_visible_price"],
+        )
+
+    def _abstain(
+        self,
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+        origin: datetime,
+        reason: str,
+    ) -> ForecastResult:
+        return ForecastResult(
+            model_name=self.model_name,
+            model_version=self.model_version,
+            config_version=self.config.config_version,
+            source_id=source_id,
+            chain_id=chain_id,
+            token_address=token_address,
+            prediction_origin=origin,
+            horizon_ms=self.config.horizon_ms,
+            state=ForecastState.ABSTAIN,
+            reason_codes=[reason],
+        )
+
+
+class RollingMeanBaseline(PersistenceBaseline):
+    model_name = "rolling_mean"
+    model_version = "rolling_mean-v1"
+
+    def predict(
+        self,
+        snapshots: list[MarketSnapshot],
+        prediction_origin: datetime,
+        source_id: str,
+        chain_id: str,
+        token_address: str,
+    ) -> ForecastResult:
+        eligible = [
+            snapshot
+            for snapshot in snapshots
+            if snapshot.source_id == source_id
+            and snapshot.chain_id == chain_id
+            and snapshot.token_address == token_address
+            and snapshot.observed_at <= prediction_origin
+            and snapshot.price_usd is not None
+        ]
+        eligible.sort(key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id))
+        if not eligible:
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "missing_price")
+
+        recent = eligible[-self.config.lookback_snapshots:]
+        feature_age = prediction_origin - recent[-1].observed_at
+        if feature_age > timedelta(seconds=self.config.max_feature_age_seconds):
+            return self._abstain(source_id, chain_id, token_address, prediction_origin, "stale_feature")
+
+        prices = [snapshot.price_usd for snapshot in recent if snapshot.price_usd is not None]
+        point = sum(prices, Decimal("0")) / Decimal(len(prices))
+        spread = max(prices) - min(prices)
+        low = max(Decimal("0"), point - spread)
+        high = point + spread
+        return ForecastResult(
+            model_name=self.model_name,
+            model_version=self.model_version,
+            config_version=self.config.config_version,
+            source_id=source_id,
+            chain_id=chain_id,
+            token_address=token_address,
+            prediction_origin=prediction_origin,
+            horizon_ms=self.config.horizon_ms,
+            state=ForecastState.PREDICT,
+            point_estimate=point,
+            interval_low=low,
+            interval_high=high,
+            reason_codes=["rolling_visible_prices"],
+        )
