@@ -29,6 +29,7 @@ class ForecastResult(BaseModel):
     model_name: str = Field(min_length=1)
     model_version: str = Field(min_length=1)
     config_version: str = Field(min_length=1)
+    feature_version: str = Field(default="market-snapshot-price-v1", min_length=1)
     source_id: str = Field(min_length=1)
     chain_id: str = Field(min_length=1)
     token_address: str = Field(min_length=1)

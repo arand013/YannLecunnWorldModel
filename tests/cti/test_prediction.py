@@ -102,4 +102,63 @@ def test_walk_forward_evaluation_is_chronological_and_scoped():
     )
 
     assert [summary.model_name for summary in summaries] == ["persistence", "rolling_mean"]
+    assert all(summary.emitted == 0 for summary in summaries)
+
+
+def test_future_event_time_is_not_used_as_feature():
+    visible = snapshot(1, "20")
+    future_event = snapshot(10, "50", observed_at=START + timedelta(minutes=2))
+
+    result = PersistenceBaseline().predict(
+        [visible, future_event],
+        START + timedelta(minutes=2),
+        "source-a",
+        "solana",
+        "address",
+    )
+
+    assert result.point_estimate == Decimal("20")
+
+
+def test_horizon_controls_evaluation_target():
+    snapshots = [
+        snapshot(0, "10"),
+        snapshot(1, "20"),
+        snapshot(3, "30"),
+    ]
+
+    summaries = walk_forward_evaluate(
+        snapshots,
+        "source-a",
+        "solana",
+        "address",
+        ForecastConfig(horizon_ms=60000),
+    )
+
     assert all(summary.emitted == 2 for summary in summaries)
+
+
+def test_missing_target_is_reported_separately():
+    snapshots = [
+        snapshot(0, "10"),
+        MarketSnapshot(
+            source_id="source-a",
+            source_event_id="missing",
+            chain_id="solana",
+            token_address="address",
+            event_time=START + timedelta(minutes=1),
+            observed_at=START + timedelta(minutes=1),
+            price_usd=None,
+        ),
+        snapshot(2, "30"),
+    ]
+
+    summaries = walk_forward_evaluate(
+        snapshots,
+        "source-a",
+        "solana",
+        "address",
+        ForecastConfig(horizon_ms=60000),
+    )
+
+    assert all(summary.missing_targets >= 1 for summary in summaries)

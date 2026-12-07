@@ -1,6 +1,7 @@
 """Deterministic walk-forward metrics for Phase 4 baselines."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from cti.prediction.baselines import PersistenceBaseline, RollingMeanBaseline
@@ -13,6 +14,7 @@ class EvaluationSummary:
     model_name: str
     emitted: int
     abstained: int
+    missing_targets: int
     mae: Decimal | None
     rmse: Decimal | None
     interval_coverage: Decimal | None
@@ -27,14 +29,13 @@ def walk_forward_evaluate(
 ) -> list[EvaluationSummary]:
     """Evaluate source-scoped snapshots in chronological walk-forward pairs."""
     settings = config or ForecastConfig()
-    eligible = sorted(
+    sequence = sorted(
         [
             snapshot
             for snapshot in snapshots
             if snapshot.source_id == source_id
             and snapshot.chain_id == chain_id
             and snapshot.token_address == token_address
-            and snapshot.price_usd is not None
         ],
         key=lambda snapshot: (snapshot.event_time, snapshot.source_event_id),
     )
@@ -49,15 +50,30 @@ def walk_forward_evaluate(
         interval_count = 0
         emitted = 0
         abstained = 0
+        missing_targets = 0
 
-        for index in range(1, len(eligible)):
-            origin_snapshot = eligible[index - 1]
-            target_snapshot = eligible[index]
-            if target_snapshot.observed_at < origin_snapshot.observed_at:
+        for index, origin_snapshot in enumerate(sequence):
+            if origin_snapshot.price_usd is None:
                 abstained += 1
                 continue
+            horizon_time = origin_snapshot.event_time + timedelta(milliseconds=settings.horizon_ms)
+            target_snapshot = next(
+                (
+                    snapshot
+                    for snapshot in sequence[index + 1:]
+                    if snapshot.event_time >= horizon_time
+                    and snapshot.observed_at >= origin_snapshot.observed_at
+                ),
+                None,
+            )
+            if target_snapshot is None:
+                missing_targets += 1
+                continue
+            if target_snapshot.price_usd is None:
+                missing_targets += 1
+                continue
             result = predictor.predict(
-                eligible,
+                sequence,
                 origin_snapshot.observed_at,
                 source_id,
                 chain_id,
@@ -87,6 +103,7 @@ def walk_forward_evaluate(
                 model_name=predictor.model_name,
                 emitted=emitted,
                 abstained=abstained,
+                missing_targets=missing_targets,
                 mae=mae,
                 rmse=rmse,
                 interval_coverage=coverage,

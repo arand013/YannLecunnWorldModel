@@ -32,6 +32,7 @@ class PersistenceBaseline:
             if snapshot.source_id == source_id
             and snapshot.chain_id == chain_id
             and snapshot.token_address == token_address
+            and snapshot.event_time <= prediction_origin
             and snapshot.observed_at <= prediction_origin
             and snapshot.price_usd is not None
         ]
@@ -111,6 +112,7 @@ class RollingMeanBaseline(PersistenceBaseline):
             if snapshot.source_id == source_id
             and snapshot.chain_id == chain_id
             and snapshot.token_address == token_address
+            and snapshot.event_time <= prediction_origin
             and snapshot.observed_at <= prediction_origin
             and snapshot.price_usd is not None
         ]
